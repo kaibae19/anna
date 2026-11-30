@@ -18,6 +18,9 @@ Blocked → the reason tells the brain to call anna-action-gate first. `confirm-
 calls the gate again with that yes as `asked`, and gets `go`.
 Fails open: any error in this script allows the call and logs a ⚠ line to the stream, so a hook bug can't lock the brain out.
 Override: the file <paths.state>/gate-off (the person's switch, not Anna's; every pass while it exists is logged).
+The clock: on an Agent call to anna-action-gate, the hook writes the real time (anna.timezone) on the `now:` line
+(updatedInput), so the gate never reasons from a guessed clock. A caller value more than NOW_SLACK off, or none, stays
+beside it as "(brain wrote …)" and goes to the stream (docs/reference/engines.md § The action gate).
 """
 from __future__ import annotations
 
@@ -33,10 +36,12 @@ WINDOW = timedelta(minutes=15)
 try:  # the config is optional here: a hook must stay fast and must never fail closed
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))   # repo layout: hooks/ next to bin/
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from anna_cfg import STATE, USER, path  # noqa: E402
+    from anna_cfg import STATE, TZ, USER, path  # noqa: E402
     BIN = path("paths.bin", "~/bin")
 except Exception:  # noqa: BLE001
     STATE, USER, BIN = Path.home() / ".local/state/anna", "the person", Path.home() / "bin"
+    TZ = timezone.utc
+NOW_SLACK = timedelta(minutes=2)
 OFF = STATE / "gate-off"
 STREAM = str(BIN / "anna-stream")
 
@@ -267,11 +272,50 @@ def recent_go(transcript: str, host: str) -> str | None:
     return best
 
 
+def stamp_now(prompt: str, real: datetime | None = None) -> tuple[str, str]:
+    """(prompt with the real local time on its `now:` line, note for the stream or ""). A guessed clock is the gate's
+    commonest bad input: the brain writes `now:` from memory instead of running `date`."""
+    real = (real or datetime.now(timezone.utc)).astimezone(TZ)
+    stamp = real.strftime("%Y-%m-%d %H:%M:%S %Z")
+    m = re.search(r"(?im)^[ \t]*now:[ \t]*(.*)$", prompt)
+    if not m:
+        return prompt.rstrip("\n") + f"\nnow: {stamp} (stamped by the gate hook; the brain gave none)\n", \
+            f"gate now: none given, stamped {stamp}"
+    given = m.group(1).strip()
+    t = re.search(r"(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2}(?::\d{2})?)\s*([+-]\d{2}:?\d{2}|Z)?", given)
+    off = None
+    if t:
+        try:
+            hms = t.group(2) if t.group(2).count(":") == 2 else t.group(2) + ":00"
+            if t.group(3):
+                g = datetime.fromisoformat(f"{t.group(1)}T{hms}{'+00:00' if t.group(3) == 'Z' else t.group(3)}")
+            else:
+                g = datetime.fromisoformat(f"{t.group(1)}T{hms}").replace(tzinfo=TZ)
+            off = abs(real - g)
+        except ValueError:
+            off = None
+    if off is not None and off <= NOW_SLACK:
+        line, note = f"now: {stamp}", ""
+    else:
+        line = f"now: {stamp} (stamped by the gate hook; the brain wrote \"{given[:60]}\")"
+        note = f"gate now: brain wrote \"{given[:60]}\", real {stamp}" + (f" ({int(off.total_seconds() // 60)} min off)" if off else "")
+    lead = m.group(0)[:len(m.group(0)) - len(m.group(0).lstrip())]
+    return prompt[:m.start()] + lead + line + prompt[m.end():], note
+
+
 def main() -> int:
     if os.environ.get("ANNA_ROLE") == "bot" or os.environ.get("ANNA_HEADLESS"):
         return 0
     data = json.load(sys.stdin)
     tool, inp = data.get("tool_name", ""), data.get("tool_input") or {}
+    if tool == "Agent":                                 # the gate gets the real clock, never a guess
+        if inp.get("subagent_type") == "anna-action-gate" and isinstance(inp.get("prompt"), str):
+            new, note = stamp_now(inp["prompt"])
+            if note:
+                stream(note)
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
+                                                     "updatedInput": {**inp, "prompt": new}}}))
+        return 0
     change, host = is_change(tool, inp)
     if not change:
         return 0

@@ -23,10 +23,10 @@ to turn it off. It's for anyone who sees hook output in a session and wants to k
 | `UserPromptSubmit` | (all) | `anna-tell hook-prompt` | 10 s | In the working session: after Anna told you something in the session, your next message gets one `📣 Reminder:` line if it didn't respond to it. |
 | `Stop` | (all) | `anna-stream hook` | 5 s | Logs Anna's reply to the stream. |
 | `Stop` | (all) | `anna-bot-reply-guard` | 10 s | In the bot only: a turn that began with a Telegram message can't end without a reply. |
-| `Stop` | (all) | `anna-epistemic-hook` | 10 s | In the working session: logs a reply that stated a cause, negative or state without an epistemic check. |
+| `Stop` | (all) | `anna-epistemic-hook` | 45 s | In the working session: logs a reply that stated a cause, negative or state without an epistemic check; with `engines.epistemic_stop = "block"` checks it and asks for a one-line follow-up. |
 | `PreToolUse` | `mcp__plugin_fakechat_fakechat__reply` | `anna-epistemic-hook` | 45 s | With `engines.epistemic_relay = true`: checks a relay result before it goes out. |
 | `Notification` | `idle_prompt` | `anna-idle-checkpoint` | 1800 s, `asyncRewake` | Wakes the working session for `/anna-checkpoint` after a quiet spell. |
-| `Notification` | `idle_prompt` | `anna-tell hook-idle` | 1800 s, `asyncRewake` | In the working session: a tell given in the session with no prompt from you for `tell.idle_wait` s → the bot tells you instead, once. |
+| `Notification` | `idle_prompt` | `anna-tell hook-idle` | 1800 s, `asyncRewake` | In the working session: a `high` tell given in the session with no prompt from you for `tell.idle_wait` s → the bot tells you instead, once (`normal`: counts as delivered). |
 | `PostToolUse` | `Read`, `Edit`, `Write`, `MultiEdit`, `Bash`, `mcp__merlin__.*` | `anna-access hook` | 5 s | Logs which record files were used (paths and queries only). |
 | `PreToolUse` | `Bash` or `mcp__.*` | `anna-gate-hook` | 5 s | Blocks a known list of state changes (below) without a recent `go` from the action gate. |
 
@@ -129,7 +129,8 @@ anna-session-draft --mark-folded <draft>  # after journaling: record its line ma
 - **UserPromptSubmit:** logs your message to `<paths.state>/stream/YYYY-MM-DD.jsonl` (in the bot, only the text inside
   Telegram channel blocks), then adds as context the lines other parts of Anna wrote since this session's last turn (on
   the first turn, the last 12 hours). Headless runs get the context only.
-- **Stop:** logs Anna's reply (in the bot, the text of the Telegram reply tool).
+- **Stop:** logs Anna's reply (in the bot, the text of each Telegram reply tool call that went through; a call whose result
+  was an error, such as `reply failed: … not allowlisted`, isn't logged, so one message sent is one stream line).
 
 Lines are redacted and capped. A hook never blocks a prompt: any error exits 0. Full command reference:
 [Commands](commands.md).
@@ -168,7 +169,8 @@ anna-idle-checkpoint): run /anna-checkpoint. …`. Otherwise it exits 0 and does
 - **hook-prompt:** your next real message (not a relay, a notification or the overnight wrap) gets context asking Anna to
   end her reply with one `📣 Reminder: …` line if your message doesn't respond to the tell. It does this once per tell.
 - **hook-idle:** waits up to `tell.idle_wait` seconds (default 1200). If the tell is still unanswered with no prompt from
-  you, it hands it to the bot (`anna-relay tell-bot`, or `anna-notify` with the relay off), worded as news, once.
+  you and its importance is `high`, it hands it to the bot (`anna-relay tell-bot`, or `anna-notify` with the relay off),
+  worded as news, once. A `normal` tell was on your screen, so it counts as delivered: state `kept`, one stream line.
 
 Any error exits 0: these hooks never block a prompt.
 
@@ -190,10 +192,16 @@ line to the stream.
 **Events:** `Stop` and `PreToolUse` (matcher `mcp__plugin_fakechat_fakechat__reply`). Working session only: the bot and headless
 runs pass through.
 
-**Stop (log-only):** if the reply states a cause, a negative (down, missing, never, not exposed) or a current state and
+**Stop:** if the reply states a cause, a negative (down, missing, never, not exposed) or a current state and
 the slow side didn't call `anna-epistemic` this turn, it writes `epistemic due, not run: "<claim>"` to the stream
-(`from: engines`); if it did, `epistemic ran (called by the brain)`. It never blocks: terminal text is already on screen
-when Stop fires. Session start counts these as the engine's misses.
+(`from: engines`); if it did, `epistemic ran (called by the brain)`. Session start counts these as the engine's misses.
+
+With `engines.epistemic_stop = "block"` (default `"log"`) it runs `anna-engine epistemic` on the reply instead, with this
+turn's tool output as evidence. On `check-first` it blocks once: the slow side runs the checks and posts one short line
+("Checked: still true" or the correction). The reply is already on screen and the person may be reading it, so what they
+see from the hook is a single line, `fact check: N claims to recheck`; the engine's full block goes to
+`<paths.state>/epistemic/stop-<turn>.md`, which only the slow side reads. Any error or timeout passes (logged). Adds up
+to `engines.timeout` seconds after a reply that states such a claim.
 
 **PreToolUse on the relay reply** (only with `engines.epistemic_relay = true`): if the result states such a claim, it
 runs `anna-engine epistemic` with this turn's tool output as evidence. `check-first` or `ship-with-labels` blocks the

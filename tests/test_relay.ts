@@ -3,7 +3,7 @@
 // A fake server does what fakechat does: POST /upload → "delivered to the session" (recorded here); websocket /ws → we push
 // {type:'msg', from:'assistant', ...} to the bridge as if the session had called fakechat's reply tool.
 // Run from the repo root: bun tests/test_relay.ts
-import { mkdtempSync, rmSync, writeFileSync, readdirSync } from 'fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readdirSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 
@@ -27,7 +27,10 @@ function fake(port: number): Fake {
 }
 
 const brain = fake(BRAIN), bot = fake(BOT)
-writeFileSync(join(T, 'anna.toml'), `[anna]\nuser = "Sam"\ntimezone = "UTC"\n[relay]\nalarm_min = 30\n`)
+writeFileSync(join(T, 'anna.toml'), `[anna]\nuser = "Sam"\ntimezone = "UTC"\n[paths]\nstate = "${join(T, 'state')}"\n` +
+  `[bot]\ninstance = "ops"\n[relay]\nalarm_min = 30\n`)
+mkdirSync(join(T, 'state', 'telegram-ops'), { recursive: true })      // the bot's allowlist: the relay hands the bot its chat_id
+writeFileSync(join(T, 'state', 'telegram-ops', 'access.json'), JSON.stringify({ dmPolicy: 'allowlist', allowFrom: ['4242'] }))
 const bridge = Bun.spawn(['bun', 'bin/anna-relay', 'bridge'], {
   env: { ...process.env, ANNA_CONFIG: join(T, 'anna.toml'), ANNA_RELAY_DIR: join(T, 'q'), ANNA_RELAY_NOSTREAM: '1',
          RELAY_BRAIN_PORT: String(BRAIN), RELAY_BOT_PORT: String(BOT), RELAY_SETTLE_MS: '300', RELAY_TICK_MS: '100' },
@@ -52,6 +55,7 @@ try {
   brain.push({ type: 'msg', from: 'assistant', text: 'The disk is 42% full.', replyTo: req.id })
   ok('the result goes to the bot', await until(() => bot.uploads.some(u => u.text.startsWith(`[relay result for ${req.id}]`))))
   ok('the result names the user and keeps the facts', bot.uploads.some(u => u.text.includes('Tell Sam on Telegram') && u.text.includes('42% full')))
+  ok('the result carries the chat_id to send to', bot.uploads.some(u => u.text.startsWith(`[relay result for ${req.id}]`) && u.text.includes('chat_id "4242"')))
   ok('the item ends in done/', await until(() => files('done').length === 1))
 
   const before = brain.uploads.length

@@ -77,6 +77,14 @@ printf '{"id":"r8","at":%s,"state":"told","text":"x"}' "$(date +%s)" > "$T/tell/
 ok "a relay typed into the session isn't their prompt" '[ -z "$(echo "{\"prompt\":\"[relay r7 from the bot] hi\"}" | ANNA_TELL_DIR=$T/tell $A hook-prompt)" ]'
 ok "hooks stay quiet in the bot" '[ -z "$(echo "{\"prompt\":\"hi\"}" | ANNA_ROLE=bot ANNA_TELL_DIR=$T/tell $A hook-prompt)" ]'
 
+# unanswered after the idle wait (hook-idle): told on screen counts as delivered; only high follows them to the bot
+rm -f "$T/tell/told"/*.json; old=$(( $(date +%s) - 5 ))
+printf '{"id":"rn","at":%s,"state":"told","text":"[sense goal] do=tell importance=normal: yoga window"}' "$old" > "$T/tell/told/rn.json"
+printf '{"id":"rh","at":%s,"state":"told","text":"[sense leak] do=tell importance=high: water under the sink"}' "$old" > "$T/tell/told/rh.json"
+idle=$(echo '{}' | ANNA_TELL_DRY=1 ANNA_TELL_IDLE_WAIT=1 ANNA_TELL_DIR=$T/tell $A hook-idle)
+ok "idle: high → the bot, once" '[ "$(grep -c "tell-bot" <<<"$idle")" -eq 1 ] && grep -q "tell-bot.*water under the sink" <<<"$idle" && [ "$(jq -r .state "$T/tell/told/rh.json")" = handed ]'
+ok "idle: normal stays in the session (kept, no bot)" '! grep -q "tell-bot.*yoga" <<<"$idle" && [ "$(jq -r .state "$T/tell/told/rn.json")" = kept ]'
+
 # the `tell` check: no script messages the user directly
 printf '#!/bin/bash\n# anna-notify in a comment\nanna-notify "direct"\n' > "$T/bin/mine"; chmod +x "$T/bin/mine"
 ok "check flags a direct anna-notify call (line 3 only)" 'bin/anna-checks tell | grep -q "⚠ tell: mine calls anna-notify directly (line 3)"'

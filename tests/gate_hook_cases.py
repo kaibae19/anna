@@ -121,5 +121,25 @@ print(f"{'ok  ' if n == 1 else 'FAIL'} one go, three calls: audit logged once ({
 open(home + "/.local/state/anna/gate-off", "w").close()
 got, rc, dt = run(REBOOT, T([]))
 print(f"{'ok  ' if got=='pass' else 'FAIL'} gate-off override passes: {got}"); fails += got != "pass"
+# the clock: an Agent call to anna-action-gate gets the real time on its now: line (config timezone)
+def gate_call(prompt, env=None):
+    e = dict(os.environ, HOME=home, ANNA_CONFIG=CONF); e.pop("ANNA_ROLE", None); e.pop("ANNA_HEADLESS", None); e.update(env or {})
+    d = {"tool_name": "Agent", "tool_input": {"subagent_type": "anna-action-gate", "description": "d", "prompt": prompt}}
+    p = subprocess.run([H], input=json.dumps(d), capture_output=True, text=True, env=e)
+    return json.loads(p.stdout)["hookSpecificOutput"]["updatedInput"]["prompt"] if p.stdout.strip() else None
+os.remove(home + "/.local/state/anna/gate-off")
+real = datetime.now(timezone.utc)
+for name, prompt, want in [
+    ("clock: a guessed time is replaced, the guess kept", "action: x\nnow: 2020-01-01 09:00", "brain wrote \"2020-01-01 09:00\""),
+    ("clock: a missing now: is added", "action: x", "the brain gave none"),
+    ("clock: a right time is just restamped", "action: x\nnow: " + real.isoformat(timespec="seconds"), None)]:
+    out = gate_call(prompt)
+    line = [l for l in (out or "").splitlines() if l.startswith("now:")]
+    ok = len(line) == 1 and (want in line[0] if want else "brain" not in line[0]) and "action: x" in (out or "")
+    print(f"{'ok  ' if ok else 'FAIL'} {name}: {line[0] if line else out}"); fails += not ok
+d = {"tool_name": "Agent", "tool_input": {"subagent_type": "Explore", "prompt": "now: 2020-01-01 09:00"}}
+e = dict(os.environ, HOME=home, ANNA_CONFIG=CONF); e.pop("ANNA_ROLE", None); e.pop("ANNA_HEADLESS", None)
+p = subprocess.run([H], input=json.dumps(d), capture_output=True, text=True, env=e)
+print(f"{'ok  ' if not p.stdout.strip() else 'FAIL'} clock: other agents are left alone"); fails += bool(p.stdout.strip())
 print("failures:", fails)
 sys.exit(1 if fails else 0)

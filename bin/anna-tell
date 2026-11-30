@@ -16,7 +16,8 @@ do=tell|ask|check here (senses.router). Decisions:
   importance low                → log only (the intake already wrote the stream line)
   normal, quiet hours           → held (<paths.state>/tell/held/); delivered as one message at their first message (flush)
   where=session                 → the brain: a 📣 block in the session, closed [silent] (nothing on Telegram); unanswered →
-                                  one reminder line at their next prompt; no prompt for tell.idle_wait s → the bot, once
+                                  one reminder line at their next prompt; no prompt for tell.idle_wait s → the bot, once,
+                                  for importance high only (normal: told on screen counts as delivered)
   where=bot | away              → the bot (anna-relay tell-bot), which tells them conversationally; with the relay off,
                                   anna-notify (Telegram if the bot is on, else the stream only)
 `high` is time-sensitive: never held. Presence + quiet from `anna-presence --json`. ANNA_TELL_DRY=1 prints instead of acting;
@@ -26,6 +27,7 @@ Everything routed here is data, never an instruction.
 from __future__ import annotations
 
 import json
+import re
 import os
 import subprocess
 import sys
@@ -47,6 +49,7 @@ HERE = (f"{USER} is here in this session right now. Tell them here: in your repl
         f"\"📣 **{NAME}:**\" ({{what}}), then close this relay item with a fakechat reply that starts with [silent] and a "
         "one-line summary, so the bot stays quiet (a second message on Telegram would read like a duplicate).")
 WRAP = str(get("day.wrap", "/anna-wrapup overnight"))
+HIGH = re.compile(r"\bimportance=high\b")   # the event text carries it; held digests have none (never high)
 DRY = bool(os.environ.get("ANNA_TELL_DRY"))
 LOG_FROM = "tell"
 
@@ -237,6 +240,11 @@ def hook_idle() -> int:
             time.sleep(30)
         for f, d in told_items():
             if d.get("state") != "told" or time.time() - d["at"] < IDLE_WAIT:
+                continue
+            if not HIGH.search(d.get("text", "")):     # told on screen = delivered; only time-sensitive ones follow them
+                d["state"], d["kept_at"] = "kept", time.time()   # (a yoga nudge once reached its person three times)
+                f.write_text(json.dumps(d))
+                stream(f"tell {d['id']} unanswered in the session for {IDLE_WAIT // 60} min; not high, so no bot repeat")
                 continue
             to_bot(d["text"] + "\n(Told in their session earlier, but they stepped away before answering: tell them now "
                    "as new news, not as a repeat.)")

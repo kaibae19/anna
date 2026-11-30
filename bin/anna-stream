@@ -305,20 +305,29 @@ def hook() -> None:
             return
         with open(tp, encoding="utf-8", errors="replace") as f:   # parse only user/assistant lines (skip big blobs)
             tail = [ln for ln in f if '"type":"user"' in ln or '"type":"assistant"' in ln]
-        replies = []
-        for line in reversed(tail):
+        replies, failed = [], set()                     # failed: ids of reply calls whose result was an error, so a
+        for line in reversed(tail):                     # failed try isn't logged as a message sent
             try:
                 e = json.loads(line)
             except ValueError:
                 continue
             content = (e.get("message") or {}).get("content")
+            if e.get("type") == "user" and isinstance(content, list):
+                for c in content:
+                    if not (isinstance(c, dict) and c.get("type") == "tool_result"):
+                        continue
+                    r = c.get("content")
+                    r = r if isinstance(r, str) else " ".join(x.get("text", "") for x in r or [] if isinstance(x, dict))
+                    if c.get("is_error") or re.match(r"\s*reply failed", r):
+                        failed.add(c.get("tool_use_id"))
             if e.get("type") == "user" and (isinstance(content, str) or
                                             any(c.get("type") == "text" for c in content or [] if isinstance(c, dict))):
                 break                                   # reached the prompt that started this turn
             if e.get("type") != "assistant" or not isinstance(content, list):
                 continue
             for c in reversed(content):
-                if c.get("type") == "tool_use" and "reply" in c.get("name", "") and "telegram" in c.get("name", ""):
+                if (c.get("type") == "tool_use" and "reply" in c.get("name", "") and "telegram" in c.get("name", "")
+                        and c.get("id") not in failed):
                     replies.insert(0, (c.get("input") or {}).get("text", ""))
         for r in replies:                               # bot: its Telegram reply tool calls
             add("Anna: " + r, "bot", sid)

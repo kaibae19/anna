@@ -2,10 +2,12 @@
 """anna-epistemic-hook — the epistemic engine, made to run (docs: reference/engines.md § Engines that run themselves).
 Brain only: the bot ($ANNA_ROLE=bot) and headless runs pass through.
 
-  Stop (terminal replies, LOG-ONLY): if my reply states a cause, a negative or a current state and I didn't call
+  Stop (terminal replies): if my reply states a cause, a negative or a current state and I didn't call
       anna-epistemic this turn → stream line `epistemic due, not run: "<claim>"` (from: engines). If I did call it →
-      `epistemic ran (called by the brain)`. Never blocks: terminal text is already on screen when Stop fires, so
-      blocking would only add a visible correction; that comes after a week of measuring false positives.
+      `epistemic ran (called by the brain)`. With engines.epistemic_stop = "block" (default "log"), it runs the engine
+      on the reply instead; on `check-first` it blocks once (`decision: block`) so I run the check and post one short
+      follow-up line. The text is already on screen when Stop fires, so the block the person sees is one line; the
+      engine's full block goes to <state>/epistemic/stop-<turn>.md, which only I read.
   PreToolUse on mcp__plugin_fakechat_fakechat__reply, only with engines.epistemic_relay = true (default false: the
       check adds up to engines.timeout seconds before a relay result goes out, and can time out): if the text
       states such a claim, run `anna-engine epistemic` on it with this turn's tool output as evidence. `check-first` →
@@ -110,11 +112,34 @@ def on_stop(h: dict) -> None:
     found = claims(h.get("last_assistant_message") or "")
     if not found:
         return
-    called, _, _ = this_turn(h.get("transcript_path") or "")
+    called, evidence, turn = this_turn(h.get("transcript_path") or "")
+    short = f'"{found[0]}"' + (f" (+{len(found) - 1} more)" if len(found) > 1 else "")
     if called:
         log("epistemic ran (called by the brain)")
-    else:
-        log(f'epistemic due, not run: "{found[0]}"' + (f" (+{len(found) - 1} more)" if len(found) > 1 else ""))
+        return
+    if get("engines.epistemic_stop", "log") != "block":
+        log(f"epistemic due, not run: {short}")
+        return
+    data = (f"draft: {h.get('last_assistant_message') or ''}\nevidence:\n{evidence or '(no tool output this turn)'}\n"
+            "context: terminal reply, already on screen; the brain did not call anna-epistemic itself this turn")
+    try:
+        p = subprocess.run([ENGINE, "epistemic", "--trigger", f"stop {turn[:12]}"], input=data, capture_output=True,
+                           text=True, timeout=float(get("engines.timeout", 30)) + 8)
+        out = p.stdout
+    except Exception as ex:  # noqa: BLE001  fail open: the reply stands
+        log(f"epistemic due, not run (engine unavailable: {type(ex).__name__}): {short}")
+        return
+    v = re.search(r"^verdict:\s*(\S+)", out, re.M)
+    if not v or v.group(1) != "check-first":
+        return
+    # The person is reading the reply when this lands: show one line, keep the full block in a file for the slow side.
+    STATE.mkdir(parents=True, exist_ok=True)
+    pending = STATE / f"stop-{re.sub(r'[^A-Za-z0-9_-]', '', turn[:12]) or 'turn'}.md"
+    pending.write_text(out.strip() + "\n")
+    n = len(re.findall(r"=(?:unbacked|hypothesis)\(", out))
+    reason = (f"fact check: {n or 'some'} claim{'' if n == 1 else 's'} to recheck. "
+              f"Read {pending}, run the checks (read-only), then one short line: \"Checked: still true\" or the correction.")
+    print(json.dumps({"decision": "block", "reason": reason}))
 
 
 def on_relay(h: dict) -> None:

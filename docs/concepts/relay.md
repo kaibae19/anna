@@ -44,6 +44,9 @@ the working session, and it usually runs with wide permissions. So:
 - **Only explicit hand-offs count.** fakechat's own instructions tell a session to answer *every* channel message with its
   reply tool, so a result delivered to the bot came straight back as a new request (a loop, 3 rounds in 15 s, in testing).
   The bridge accepts only bot messages that start with `RELAY:` and carry no `reply_to`.
+- **The chat to answer in.** A result or a tell reaches the bot on fakechat, so that turn carries no Telegram `chat_id`, and
+  a bot left to guess made one up (the send failed: "not allowlisted"). Each message to the bot names it: the first
+  `allowFrom` entry of `<paths.state>/telegram-<bot.instance>/access.json`.
 - **Breaker.** More than 5 hand-offs in 2 minutes stops intake and writes a ⚠ to the stream until the bridge restarts.
 - **Settling.** A push before a session has registered the channel is dropped silently, so a side counts as online only
   after its websocket has been up for 5 s.

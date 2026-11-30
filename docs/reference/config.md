@@ -221,6 +221,7 @@ Hooks that run an engine instead of leaving it to the slow side's judgment. See
 |---|---|---|---|
 | `interpretation` | `true` | The prompt hook runs the interpretation engine on the first words after 8 h, on a relayed message and on a new session's first prompt, and puts its block on top of the context. About 10 s each time. | `anna-stream` |
 | `epistemic_relay` | `false` | Check a relay result with the epistemic engine before it goes to the bot (`check-first` or `ship-with-labels` blocks it once). Adds up to `timeout` seconds before the result goes out. | `anna-epistemic-hook` |
+| `epistemic_stop` | `"log"` | `"block"`: the Stop hook runs the epistemic engine on a working-session reply that states a cause, a negative or a state without a check. On `check-first` the person sees one line (`fact check: N claims to recheck`) and Anna posts a short follow-up; the full block goes to a file under `paths.state`. `"log"`: only counts the miss. | `anna-epistemic-hook` |
 | `timeout` | `30` | Seconds one headless engine run may take; after that it fails open. | `anna-engine`, `anna-stream`, `anna-epistemic-hook` |
 
 ## `[senses]`: the sense intake
@@ -247,7 +248,7 @@ quiet hours aren't settings: they come from the stream (`anna-presence`, `anna-r
 
 | Key | Default | What it does | Who reads it |
 |---|---|---|---|
-| `idle_wait` | `1200` | Seconds a tell given in a session may go unanswered (no prompt from you) before the bot tells you instead, once. | `anna-tell` (`hook-idle`) |
+| `idle_wait` | `1200` | Seconds a `high` tell given in a session may go unanswered (no prompt from you) before the bot tells you instead, once. A `normal` one counts as delivered. | `anna-tell` (`hook-idle`) |
 
 ## `[bot]`: Telegram
 

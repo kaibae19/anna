@@ -722,7 +722,7 @@ anna-tell hook-idle
 | `flush` | If anything is held and you're active (session or bot), deliver it all as one message where you are. `anna-tell.timer` runs it every 2 minutes. |
 | `list` | Held items, and tells given in the session that are still unanswered. |
 | `hook-prompt` | UserPromptSubmit hook (working session only): your first prompt after a tell in the session gets a note asking Anna for one `📣 Reminder:` line if your message doesn't respond to it. Once. |
-| `hook-idle` | Notification `idle_prompt` hook (working session only, async): no prompt from you for `tell.idle_wait` seconds after a tell in the session → the bot tells you instead, once, as news. |
+| `hook-idle` | Notification `idle_prompt` hook (working session only, async): no prompt from you for `tell.idle_wait` seconds after a `high` tell in the session → the bot tells you instead, once, as news. A `normal` tell shown in the session counts as delivered (state `kept`, a stream line, no bot). |
 
 **Files:** `<paths.state>/tell/held/` (held), `delivered/` (flushed), `told/` (told in the session, waiting for your next
 prompt). **Reads:** `anna-presence --json`, `relay.enabled`, `senses.enabled`, `senses.drop`, `tell.idle_wait`,

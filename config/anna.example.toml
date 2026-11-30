@@ -52,6 +52,7 @@ instance = "ops"                    # anna-tg INSTANCE: state dir, settings file
 [engines]                           # engines that run themselves, from hooks (anna-engine; docs: Engines)
 interpretation = true               # the prompt hook runs the interpretation engine after a gap, on a relay, on a new session
 epistemic_relay = false             # check relay results with the epistemic engine before they go out (adds up to `timeout` s)
+epistemic_stop = "log"              # "block": check terminal replies after they show; a check-first asks for a one-line follow-up
 timeout = 30                        # seconds one headless engine run may take; it fails open after that
 
 [senses]                            # pushed senses: the sense intake (anna-senses; docs: Senses). Contract v1 on every transport
@@ -67,4 +68,4 @@ mqtt_user = "anna"                  # password file: <paths.secrets>/mqtt-senses
 router = "anna-tell route"          # who decides where/when a tell|ask|check goes (docs: How Anna tells you things); "" = straight to the session
 
 [tell]                              # the one door (anna-tell; docs: How Anna tells you things)
-idle_wait = 1200                    # seconds a tell given in the session may go unanswered before the bot tells them instead
+idle_wait = 1200                    # seconds a high tell given in the session may go unanswered before the bot tells them instead

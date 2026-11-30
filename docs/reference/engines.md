@@ -43,7 +43,7 @@ without it, `anna-memory` and `anna-action-gate` read the record's files instead
 |---|---|
 | `anna-action-gate` | **Yes**, in the interactive working session. [`anna-gate-hook`](hooks.md#anna-gate-hook) blocks a Bash or outward MCP call on its [list of state changes](hooks.md#anna-gate-hook) unless this engine returned `verdict: go` for that host in the last 15 minutes. |
 | `anna-interpretation` | **Run by a hook** when `engines.interpretation = true` (the default): see below. The slow side can still call it. |
-| `anna-epistemic` | **Counted**: a Stop hook logs every reply where it was due and not run; with `engines.epistemic_relay = true` it also checks relay results before they go out. |
+| `anna-epistemic` | **Counted**: a Stop hook logs every reply where it was due and not run; with `engines.epistemic_stop = "block"` it checks those replies and asks for a one-line follow-up; with `engines.epistemic_relay = true` it also checks relay results before they go out. |
 | all others | No. The working session's `~/CLAUDE.md` (from `config/home-CLAUDE.md.in`) says when to call them. Most turns call none. |
 
 In headless runs the engines are allowed by name in `~/.claude/anna-headless-settings.json` (`Agent(anna-memory)` and so
@@ -67,7 +67,8 @@ starts the engine headless (no tools, about 10 s) and fails open:
 - **Epistemic, counted and optionally enforced** ([`anna-epistemic-hook`](hooks.md#anna-epistemic-hook)). Every reply
   that states a cause, a negative or a state without a check is logged as a miss. With `engines.epistemic_relay = true`
   relay results are checked before they go out; it's off by default because the check can take up to `engines.timeout`
-  and sometimes times out.
+  and sometimes times out. With `engines.epistemic_stop = "block"` working-session replies are checked too, after they
+  show: a `check-first` gets a one-line note on screen and a short follow-up from Anna, never the engine's whole block.
 - **Curiosity, delivered.** The morning run writes `Question for today: …`; the prompt hook carries it into the session
   until it's asked at a natural pause, and logs it as asked when a reply contains it.
 
@@ -202,6 +203,11 @@ attempt: <n-th fix attempt on this problem>
 in_flight: <other state changes still open, by host> | none
 now: <local ISO time, for the audit line>
 ```
+
+**The clock is stamped, not trusted.** The commonest bad input to the gate was a guessed `now:` (the brain wrote it
+from memory instead of running `date`). So `anna-gate-hook` rewrites the `now:` line of every call to `anna-action-gate`
+with the real time in `anna.timezone`. A value more than two minutes off, or a missing one, stays beside it as
+`(stamped by the gate hook; the brain wrote "…")` and goes to the stream as `gate now: …`, so the habit stays visible.
 
 The working session's `~/CLAUDE.md` and the hook's block message call the `during` field "hold"; the engine file names it
 `during:` in the input and `hold:` in the output.

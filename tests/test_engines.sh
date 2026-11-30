@@ -80,6 +80,12 @@ printf '[anna]\nuser = "Sam"\ntimezone = "UTC"\n[paths]\nstate = "%s/state"\nrec
 ok "epistemic: relay check on → blocks a check-first" 'echo "$rel" | $H | grep -q "permissionDecision\": \"deny"'
 ok "epistemic: never blocks the same item twice" '[ -z "$(echo "$rel" | $H)" ]'
 ok "epistemic: the bot passes through" '[ -z "$(echo "$rel" | ANNA_ROLE=bot $H)" ]'
+printf '[anna]\nuser = "Sam"\ntimezone = "UTC"\n[paths]\nstate = "%s/state"\nrecord = "%s/rec"\n[engines]\nepistemic_relay = true\nepistemic_stop = "block"\n' "$T" "$T" > "$ANNA_CONFIG"
+stp=$(jq -nc '{hook_event_name:"Stop",last_assistant_message:"The backup is not running because the disk is full."}' | $H)
+ok "epistemic: stop block on → blocks a check-first" 'echo "$stp" | grep -q "\"decision\": \"block\""'
+ok "epistemic: stop block shows one line, not the engine block" 'echo "$stp" | jq -r .reason | grep -q "^fact check: " && ! echo "$stp" | grep -q "anna-epistemic"'
+ok "epistemic: stop block writes the full block to a file" 'ls "$T"/state/epistemic/stop-*.md >/dev/null 2>&1'
+ok "epistemic: stop_hook_active → no second block" '[ -z "$(jq -nc "{hook_event_name:\"Stop\",stop_hook_active:true,last_assistant_message:\"It is down because of X.\"}" | $H)" ]'
 # a note without reply_to is keyed to its turn: a reworded note in the same turn isn't blocked again (no loop)
 printf '%s\n' '{"type":"user","uuid":"turn-1","message":{"role":"user","content":"close the old items"}}' > "$T/turn.jsonl"
 note() { jq -nc --arg t "$1" --arg p "$T/turn.jsonl" '{hook_event_name:"PreToolUse",session_id:"s-1",transcript_path:$p,tool_name:"mcp__plugin_fakechat_fakechat__reply",tool_input:{text:$t}}' | $H; }

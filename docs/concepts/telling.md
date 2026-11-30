@@ -71,8 +71,9 @@ to Telegram). Two things make sure it isn't lost:
 
 - **Reminder:** if your next message doesn't respond to it, she ends her reply with one short line, `📣 Reminder: …`.
   Only once.
-- **Idle hand-off:** if you stepped away right then and send nothing for `tell.idle_wait` seconds (20 minutes by default),
-  the bot tells you instead, once, worded as news rather than a repeat.
+- **Idle hand-off (high only):** if a `high` tell gets no message from you for `tell.idle_wait` seconds (20 minutes by
+  default), the bot tells you instead, once, worded as news rather than a repeat. A `normal` tell you were shown in the
+  session counts as delivered and stays there: a yoga nudge on screen shouldn't follow you to your phone 20 minutes later.
 
 ## For scripts: `anna-tell send`
 

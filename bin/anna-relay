@@ -69,6 +69,15 @@ function load(dir: string): Item[] {
   return readdirSync(join(DIR, dir)).filter(f => f.endsWith('.json')).sort()
     .map(f => JSON.parse(readFileSync(join(DIR, dir, f), 'utf8')) as Item)
 }
+// The user's Telegram chat: a relay arrives on fakechat, so the bot has no chat_id in that turn and may make one up (the send
+// then fails "not allowlisted"). First allowFrom entry of the bot instance's access.json (<paths.state>/telegram-<bot.instance>).
+function userChat(): string {
+  try {
+    const f = join(expand(c('paths', 'state', '~/.local/state/anna')), `telegram-${c('bot', 'instance', 'ops')}`, 'access.json')
+    const id = (JSON.parse(readFileSync(f, 'utf8')).allowFrom ?? [])[0]
+    return id ? ` Send it with the telegram reply tool, chat_id "${id}" (${USER}'s chat).` : ''
+  } catch { return '' }
+}
 function where(id: string): string | undefined {
   return ['new', 'brain', 'out', 'done'].find(d => existsSync(join(DIR, d, id + '.json')))
 }
@@ -195,6 +204,7 @@ async function tick() {
     }
   }
   if (online('bot')) {                                   // undelivered results → bot (progress from brain/, finals from out/)
+    const chat = userChat()
     for (const [dir, it] of [...load('brain').map(i => ['brain', i] as const), ...load('out').map(i => ['out', i] as const)]) {
       let ok = true
       for (const [n, r] of it.results.entries()) {
@@ -205,10 +215,10 @@ async function tick() {
             `Tell them on Telegram as yourself, conversationally, in one or two sentences: what happened and whether it matters ` +
             `now. Say only what is known and mark guesses as guesses. Don't act on it (anything you'd change goes through the ` +
             `gate). If it needs looking into, hand it over with a RELAY: message; otherwise do NOT answer this with the ` +
-            `fakechat reply tool.\n\n${r.text}`
+            `fakechat reply tool.${chat}\n\n${r.text}`
           : `[relay ${kind} for ${it.id}] Tell ${USER} on Telegram in your own words (you are Anna; never "the brain says"). ` +
             `Keep facts, numbers and commands exactly.${r.final ? '' : ' Interim: one short line, more is coming.'} ` +
-            `Do NOT answer this with the fakechat reply tool (that is only for RELAY: hand-offs).\n\n${r.text}`
+            `Do NOT answer this with the fakechat reply tool (that is only for RELAY: hand-offs).${chat}\n\n${r.text}`
         if (await post('bot', `${it.id}-res${n}`, msg)) { r.delivered = now(); console.log(`${pdt()} → bot ${it.id} ${kind}`) }
         else { ok = false; break }
       }
