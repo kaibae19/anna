@@ -2,7 +2,8 @@
 # anna-checks [section...] — fixed, read-only checks for Anna (the morning report, the bot, you). Default: all sections.
 # Built-in sections: relay (bridge + both sides + queue, if relay.enabled), clock (ping/run items that should have fired),
 # disk (this machine's root filesystem), access (the record access log: one weekly line; ⚠ when it logged nothing),
-# tell (the one door: no script messages the user directly; no event stuck in the senses inbox). Yours: every executable in <record>/checks/ is a section named after the file.
+# tell (the one door: no script messages the user directly; no event stuck in the senses inbox), login (the Claude login:
+# ⚠ within login.warn_days of expiry, ⛔ lapsed; `claude auth status`, never the credentials file). Yours: every executable in <record>/checks/ is a section named after the file.
 # Contract for a check: read-only; print one line per finding starting with "OK ", "⚠ " or "⛔ " (⛔ = needs the user
 # today: the morning run notifies on it); exit 0. It gets 60 s. A check that fails to run is reported as ⚠ (unverified),
 # never as OK. Allowlist this one command for headless runs and the bot, never the commands inside the checks.
@@ -19,7 +20,7 @@ in_night() {
 export TZ; TZ=$(cfg anna.timezone); export PATH="$HOME/.bun/bin:$(cfg paths.bin):$PATH"
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}   # clean environments (headless) have no user bus otherwise
 R=$(cfg paths.record); CK=$R/checks
-builtin=(relay clock disk access tell)
+builtin=(relay clock disk access tell login)
 mine=(); for f in "$CK"/*; do [ -f "$f" ] && [ -x "$f" ] && mine+=("$(basename "$f")"); done
 want=("$@"); [ ${#want[@]} -eq 0 ] && want=("${builtin[@]}" "${mine[@]}")
 echo "# anna-checks $(date '+%F %T %Z') from $(hostname -s)"; echo
@@ -72,6 +73,31 @@ tell_ok() { local o; o=$(tell); [ -n "$o" ] && printf '%s\n' "$o" || echo "OK te
 access() {                                          # never ⛔: a measurement, and a sign the hook went quiet
   local l; l=$("$D/anna-access" stats --week 2>&1 || true)
   case "$l" in *"no entries"*) echo "⚠ $l" ;; *) echo "OK $l" ;; esac
+}
+
+# login: the Claude login every scheduled run, the brain and the bot depend on. It can lapse overnight with only a short
+# warning on screen, and then the runs go quiet instead of saying so. Reads `claude auth status --json` (loggedIn,
+# loginExpiresAt), never the credentials file, never prints the account. ANNA_LOGIN_STATUS_JSON overrides it (tests).
+login() {
+  local st warn
+  warn=$(cfg login.warn_days); warn=${warn:-3}
+  st=${ANNA_LOGIN_STATUS_JSON:-$(timeout 20 claude auth status --json 2>/dev/null)}
+  python3 -I -c '
+import json, sys, datetime as d
+warn = float(sys.argv[1])
+try: j = json.loads(sys.stdin.read() or "{}")
+except ValueError: j = {}
+exp = j.get("loginExpiresAt")
+if not j.get("loggedIn"):
+    print("⛔ login: Claude is not logged in (claude auth status): scheduled runs and the brain can'"'"'t work until you run /login"); raise SystemExit
+if not exp:
+    print("OK login: logged in (no expiry reported)"); raise SystemExit
+t = d.datetime.fromisoformat(exp.replace("Z", "+00:00")); left = (t - d.datetime.now(d.timezone.utc)).total_seconds() / 86400
+when = t.astimezone().strftime("%a %b %-d %H:%M")
+if left <= 0:      print(f"⛔ login: the Claude login lapsed {when}: run /login in the brain session")
+elif left <= warn: print(f"⚠ login: the Claude login expires {when} (in {left:.1f} days): run /login in the brain session before then")
+else:              print(f"OK login: expires {when} ({left:.0f} days)")
+' "$warn" <<<"$st"
 }
 
 for m in "${mine[@]}"; do                          # yours can't replace a built-in: the built-in would run instead, silently

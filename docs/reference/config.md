@@ -191,6 +191,16 @@ Each run is one `claude -p` session through `anna-run`, with deny-by-default set
 | `evening` | `"01:00"` | Time of the evening run, `anna-evening`: folds the day's session drafts and yesterday's stream into the journal. | `install.sh` (`anna-evening.timer`) |
 | `dream` | `"01:30"` | Time of the nightly dream, `/anna-dream`: sorts the own journal into `self/lately.md`, wonders and proposals. Keep it after `evening`. | `install.sh` (`anna-dream.timer`) |
 
+## `[login]`: the Claude login
+
+Every scheduled run, the working session and the bot run on one Claude login. It expires, and Claude Code warns only a
+day or two before, on screen.
+
+| Key | Default | What it does | Who reads it |
+|---|---|---|---|
+| `check` | `"10:00"` | Time of the daily `anna-login-check`. | `install.sh` (`anna-login-check.timer`) |
+| `warn_days` | `3` | How many days before expiry `anna-checks login` turns ⚠ and you get a daily tell. | `anna-checks`, `anna-login-check` |
+
 ## `[drafts]`: session drafts
 
 When an interactive session ends, the `anna-session-draft` hook writes a raw, redacted draft of it into

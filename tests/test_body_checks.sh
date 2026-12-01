@@ -21,6 +21,16 @@ ok "a check named like a built-in is flagged, not silently shadowed" 'echo "$out
 ok "sections can be picked" '[ "$(bin/anna-checks backup | grep -c "^\$ ")" -eq 1 ]'
 ok "an unknown section says so" 'bin/anna-checks nope | grep -q "^⚠ nope: no such section"'
 
+iso() { date -u -d "$1" +%Y-%m-%dT%H:%M:%S.000Z; }
+lc() { ANNA_LOGIN_STATUS_JSON=$1 bin/anna-checks login | grep " login:"; }
+ok "login: far from expiry is OK" 'lc "{\"loggedIn\":true,\"loginExpiresAt\":\"$(iso "+20 days")\"}" | grep -q "^OK login: expires"'
+ok "login: within warn_days is ⚠" 'lc "{\"loggedIn\":true,\"loginExpiresAt\":\"$(iso "+2 days")\"}" | grep -q "^⚠ login: the Claude login expires .*in 1\.9 days\|^⚠ login: the Claude login expires .*in 2\.0 days"'
+ok "login: lapsed is ⛔" 'lc "{\"loggedIn\":true,\"loginExpiresAt\":\"$(iso "-1 hour")\"}" | grep -q "^⛔ login: the Claude login lapsed"'
+ok "login: logged out (or claude missing) is ⛔, never OK" 'lc "" | grep -q "^⛔ login: Claude is not logged in"'
+ok "login: never prints the account" '! lc "{\"loggedIn\":true,\"email\":\"someone@example.com\",\"loginExpiresAt\":\"$(iso "+1 day")\"}" | grep -q example.com'
+ok "login-check: ⚠ → a normal tell, ⛔ → high" 'ANNA_LOGIN_STATUS_JSON="{\"loggedIn\":true,\"loginExpiresAt\":\"$(iso "+1 day")\"}" bin/anna-login-check --dry | grep -q "^DRY tell (normal): the Claude login expires" && ANNA_LOGIN_STATUS_JSON="{}" bin/anna-login-check --dry | grep -q "^DRY tell (high): Claude is not logged in"'
+ok "login-check: nothing to tell when OK" 'ANNA_LOGIN_STATUS_JSON="{\"loggedIn\":true,\"loginExpiresAt\":\"$(iso "+20 days")\"}" bin/anna-login-check --dry | grep -q " OK login: expires"'
+
 mk "$T/record/senses/ups" 'echo "{\"severity\":2,\"sensation\":\"hungry\",\"why\":\"on battery, 60%\"}"'
 mk "$T/record/senses/solar" 'echo "{\"severity\":0,\"sensation\":\"sunlit\",\"why\":\"solar 300 W\"}"'
 mk "$T/record/senses/junk" 'echo "not json"'

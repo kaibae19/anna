@@ -1,0 +1,10 @@
+# install.sh fills @LOGIN@ (login.check) and @TZ@ (anna.timezone) and installs this as anna-login-check.timer.
+[Unit]
+Description=Anna: Claude login expiry check at @LOGIN@
+
+[Timer]
+OnCalendar=*-*-* @LOGIN@:00 @TZ@
+Persistent=true
+
+[Install]
+WantedBy=timers.target

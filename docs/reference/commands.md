@@ -20,13 +20,14 @@ All scripts read your settings through [`anna-config`](#anna-config); the keys a
 | [`anna-access`](#anna-access) | the record access log: which files get used, by which part of Anna, and its weekly line |
 | [`anna-body`](#anna-body) | how Anna feels, from your senses (read-only) |
 | [`anna-brain`](#anna-brain) | runs the slow side's `claude` (the working session) in its screen window, resuming after a stray exit |
-| [`anna-checks`](#anna-checks) | fixed, read-only checks: relay, clock, disk, access, tell, plus yours |
+| [`anna-checks`](#anna-checks) | fixed, read-only checks: relay, clock, disk, access, tell, login, plus yours |
 | [`anna-clock`](#anna-clock) | Anna's own schedule: notes, pings, scheduled runs |
 | [`anna-config`](#anna-config) | read the configuration |
 | [`anna-contract`](#anna-contract) | check engine blocks, engine files, the docs and a record against contract v1 |
 | [`anna-day`](#anna-day) | the working session's daily rollover: close overnight, open in the morning |
 | [`anna-engine`](#anna-engine) | runs one engine headless, so a hook can make it run; its daily stats |
 | [`anna-evening`](#anna-evening) | the nightly fold of session drafts into the journal |
+| [`anna-login-check`](#anna-login-check) | tells you before the Claude login expires (daily timer) |
 | [`anna-log`](#anna-log) | Anna's own journal: one raw line for the nightly dream |
 | [`anna-notify`](#anna-notify) | the Telegram transport under the one door (or a stream line with no bot) |
 | [`anna-presence`](#anna-presence) | where you are right now (session, bot, away) and whether it's your quiet time |
@@ -148,6 +149,7 @@ With no arguments it runs every section: the built-ins, then yours. Name section
 | `disk` | This machine's root filesystem: ⚠ from 85%, ⛔ from 95%. |
 | `access` | One line from `anna-access stats --week` (uses, hot files, searches). ⚠ when the log has nothing for 7 days (the hook went quiet); never ⛔. |
 | `tell` | The [one door](../concepts/telling.md): ⚠ for each script in `paths.bin` that calls `anna-notify` directly (outside comments; `anna-notify`, `anna-tell` and `anna-checks` are the door itself), and, with `senses.enabled`, for event files left in the intake's drop folder over 5 minutes (the intake isn't reading them). Never ⛔. |
+| `login` | The Claude login that every scheduled run, the working session and the bot depend on, from `claude auth status --json` (never the credentials file; the account is never printed): ⚠ within `login.warn_days` of expiry, ⛔ when it has lapsed or Claude isn't logged in. A lapsed login otherwise shows up only as runs that go quiet. |
 
 **Your checks:** every executable in `<paths.record>/checks/` is a section named after the file. A check must be
 read-only, print one line per finding starting with `OK `, `⚠ ` or `⛔ ` (⛔ = needs you today: the morning run notifies
@@ -395,6 +397,18 @@ anna-evening
 ```text
 2026-11-06T01:00:02+00:00 evening: no drafts, no stream, no run
 ```
+
+## `anna-login-check`
+
+```text
+anna-login-check [--dry]
+```
+
+Runs `anna-checks login` and tells you through the [one door](../concepts/telling.md): ⚠ (within `login.warn_days` of
+expiry) → one tell a day, importance normal, so it waits out your quiet hours; ⛔ (lapsed or logged out) → importance
+high, told at once. `--dry` prints the tell instead. Run daily by `anna-login-check.timer` at `login.check`; the morning
+run's checks catch a lapse too. Claude Code warns on screen only a day or two before the login expires, and a lapse
+otherwise shows up only as scheduled runs that go quiet.
 
 ## `anna-log`
 

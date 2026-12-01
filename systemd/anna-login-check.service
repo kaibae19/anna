@@ -1,0 +1,7 @@
+# anna-login-check: tell the user before the Claude login expires. User unit, installed by install.sh.
+[Unit]
+Description=Anna: Claude login expiry check
+
+[Service]
+Type=oneshot
+ExecStart=%h/bin/anna-login-check

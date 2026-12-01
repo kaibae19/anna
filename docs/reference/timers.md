@@ -24,6 +24,7 @@ something didn't.
 | `anna-dream.timer` | `anna-dream.service` → `~/bin/anna-run /anna-dream dream` | 01:30 | `runs.dream` |
 | `anna-day-close.timer` | `anna-day-close.service` → `~/bin/anna-day close` | 00:30 | `day.close` |
 | `anna-day-open.timer` | `anna-day-open.service` → `~/bin/anna-day open` | 04:15 | `day.open` |
+| `anna-login-check.timer` | `anna-login-check.service` → `~/bin/anna-login-check` | 10:00 | `login.check` |
 
 All times are in `anna.timezone`. With the defaults, one night looks like this:
 
@@ -33,6 +34,7 @@ All times are in `anna.timezone`. With the defaults, one night looks like this:
 01:30  anna-dream         sort the own journal into lately, wonders and proposals
 04:00  anna-morning       read-only morning check → journal/handoffs/<date>-morning.md
 04:15  anna-day open      start the new day's working session; relay released
+10:00  anna-login-check   tell you if the Claude login expires within login.warn_days
 every 5 min  anna-clock tick   fire due pings and scheduled runs
 every 2 min  anna-tell flush   deliver what was held in your quiet hours, once you're back ([How Anna tells you things](../concepts/telling.md))
 ```
@@ -76,6 +78,11 @@ still files them under the right date.
 The nightly dream: [`anna-run`](commands.md#anna-run) with the `/anna-dream` skill, label `dream`. It sorts the own
 journal into lately, wonders and proposals ([Her own journal](../concepts/own-journal.md)). Ordered after
 `anna-evening.service`. `Persistent=true`. `TimeoutStartSec=40min`.
+
+### `anna-login-check.timer` and `anna-login-check.service`
+
+[`anna-login-check`](commands.md#anna-login-check) once a day at `login.check`: one tell a day while the Claude login
+is within `login.warn_days` of expiring, at once if it has lapsed. `Persistent=true`.
 
 ### `anna-day-close.timer` and `anna-day-close.service`
 
@@ -129,11 +136,12 @@ systemctl --user enable --now anna-tg@ops
     | `@MORNING@` | `runs.morning` | `anna-morning.timer` |
     | `@EVENING@` | `runs.evening` | `anna-evening.timer` |
     | `@DREAM@` | `runs.dream` | `anna-dream.timer` |
-    | `@TZ@` | `anna.timezone` | all five |
+    | `@LOGIN@` | `login.check` | `anna-login-check.timer` |
+    | `@TZ@` | `anna.timezone` | all six |
 
     The result is a line like `OnCalendar=*-*-* 04:15:00 Europe/Berlin`.
 3. Runs `systemctl --user daemon-reload`.
-4. Unless you pass `--no-enable`: enables and starts the seven timers, enables `anna-relay.service` when
+4. Unless you pass `--no-enable`: enables and starts the eight timers, enables `anna-relay.service` when
    `relay.enabled = true` and `anna-senses.service` when `senses.enabled = true`, and prints the command to start the bot when `bot.enabled = true`.
 5. Warns if user lingering is off.
 
@@ -160,7 +168,7 @@ List Anna's timers, with the last and next run:
 systemctl --user list-timers 'anna-*'
 ```
 
-You should see seven lines, one per timer, each with a `NEXT` time in the future. A timer missing from the list isn't
+You should see eight lines, one per timer, each with a `NEXT` time in the future. A timer missing from the list isn't
 enabled: run `./install.sh` again, or `systemctl --user enable --now anna-<name>.timer`.
 
 See one unit's state and its last few log lines:

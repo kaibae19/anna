@@ -36,6 +36,10 @@ morning = "04:00"                   # /anna-morning: read-only check, report to 
 evening = "01:00"                   # /anna-evening: fold the day's session drafts into the journal
 dream = "01:30"                     # /anna-dream: sort the own journal into lately, wonders and proposals (after the evening fold)
 
+[login]                             # the Claude login (anna-checks login, anna-login-check.timer)
+check = "10:00"                     # daily: within warn_days of expiry, one reminder a day; lapsed → told at once
+warn_days = 3                       # Claude Code itself warns only a day or two ahead
+
 [drafts]                            # session drafts (anna-session-draft): raw, redacted, outside the record
 secret_commands = ["bw", "bw-session", "op", "pass", "vault", "secret-tool", "secret-put"]   # their output is never drafted
 
