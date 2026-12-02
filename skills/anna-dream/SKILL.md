@@ -36,8 +36,9 @@ working. Tonight you sort it, so the Anna who starts tomorrow knows what the day
    explicit rule in the person's own words. List under **Proposed** in the output: file, the change, the entries that
    support it (date + line). A reviewed session applies it.
    **Read `self/proposals.md` first** (the standing list, `anna-proposals`): don't propose again what's already there,
-   whatever its status. New evidence for an open one → one line `- **still open:** <p-id> — <the new evidence>` (the
-   tool notes it on that item). A `declined` one stays declined unless the person's own words reopen it.
+   whatever its status. New evidence for an open one, **or the same idea in other words**, → one line
+   `- **still open:** <p-id> — <the new evidence>` (the tool counts it on that item, and the most-repeated one is raised
+   first). Not a new item: a reworded repeat as a new item splits its count. A `declined` one stays declined unless the person's own words reopen it.
 4. **Let go:** everything else stays in the log, searchable, not carried forward. That's most entries, and it's healthy.
 
 Also look across the week: **what repeats** (the same correction, the same kind of miss, the same theme) is the signal.

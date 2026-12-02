@@ -202,7 +202,8 @@ anna-clock tick
 | `due` | Open items due by today (overdue included). `--days N`: due by today + N. |
 | `done ID [note]` | Mark an item done, with an optional note. |
 | `cancel ID [note]` | Cancel an item. |
-| `tick` | Fire due ping and run items. `anna-clock.timer` runs it every 5 minutes; it catches up after downtime; a ping or run that fires more than an hour late says so in its message (`(late: was due …)`). |
+| `tick` | Fire due ping and run items. `anna-clock.timer` runs it every 5 minutes; it catches up after downtime; a ping or run that fires more than an hour late says so in its message (`(late: was due …)`). It also lapses **note** items more than 14 days overdue (`[~]`, kept in the file; `$ANNA_CLOCK_LAPSE_DAYS`; `$ANNA_CLOCK_LAPSE_FROM` is only for upgrading an existing record: it spares items due before that date). |
+| `lapsed [--days N]` | Note items lapsed today (or in the last N days). The morning check lists them once. |
 
 `WHEN` takes anything GNU `date -d` reads, plus shorthands: `"2026-10-21"`, `"2026-10-21 09:00"`, `"tomorrow 09:00"`,
 `mon`, `+3d`, `+2h`, `+90min`. Without a clock time (or `+Nh`/`+Nmin`) the item is date-only. A time in the past is
@@ -508,9 +509,10 @@ anna-proposals show ID
 
 | Form | Output |
 |---|---|
-| `ingest HANDOFF...` | Copies each item under a `## Proposed …` heading (or a `**Proposed …**` line) into the list once. A line like `- **still open:** p-1a2b3c — …` is noted on that proposal instead of added; "nothing to add" lines are skipped. `anna-run` runs it after each evening and dream run and commits the file on its own. |
-| `list` | One line each: id, status, where it came from, summary. Default: everything not yet decided or done (`open`, `raised`, `accepted`, `later`). |
-| `next` | The one to raise today, as `<id><TAB><summary>`, or nothing: at most one a day, oldest first; `later` comes back after 7 days; one raised twice without an answer isn't raised again. The prompt hook uses it. |
+| `ingest HANDOFF...` | Copies each item under a `## Proposed …` heading (or a `**Proposed …**` line) into the list once. A line like `- **still open:** p-1a2b3c — …` is noted on that proposal instead of added (it counts as "seen again"); "nothing to add" lines are skipped. `anna-run` runs it after each evening and dream run and commits the file on its own. |
+| `list` | One line each: id, status, where it came from, summary, and "seen N×" once a nightly run has named it again. Default: everything not yet decided or done (`open`, `raised`, `accepted`, `later`). |
+| `next` | The one to raise today, as `<id><TAB><summary>`, or nothing: at most one a day, the one seen most often first (ties: oldest first); `later` comes back after 7 days. A proposal raised twice without an answer is marked `dropped (no answer …)` by the nightly `ingest`, 3 days after the second raise, with a stream line; it stays in the file and `set ID open` reopens it. A nightly "seen again" note isn't a raise. The order (most-repeated first) means a familiar idea is asked before a new one. `$ANNA_PROPOSALS_EXPIRE_FROM` (a date) is only for upgrading an existing record: it limits expiry to second raises on or after it, so an old pile is cleared by hand first. The prompt hook uses it. |
+| `dropped [--days N]` | Proposals dropped for no answer today (or in the last N days). The morning check lists them once; that assumes the nightly runs happen after midnight (the defaults, 01:00 and 01:30), so a drop carries the morning's date. |
 | `set ID STATUS` | `open`, `raised`, `accepted`, `applied`, `declined`, `later` or `dropped`, with your words (`--said`), a note or the commit that applied it, added to its history line. |
 | `raised-in [FILE\|-]` | Marks today's proposal raised if the reply (stdin) asks about it. The Stop hook uses it. |
 | `show ID` | One proposal in full. |

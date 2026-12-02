@@ -18,6 +18,10 @@ refusal applies only to that one command, never to Bash as a whole: rerun it as 
    - The 📌 handoff line at the top of `memory/MEMORY.md`, then the newest file in `journal/handoffs/` if any.
    - The newest one or two day files in `journal/YYYY/MM/`: headline, **Day index**, and every `Open:` line.
    - The top of `planning/backlog.md`.
+   - **Dropped proposals:** `anna-proposals dropped` (dropped for no answer at last night's run) → one Watch line each;
+     `anna-proposals set ID open` reopens one.
+   - **Lapsed clock items:** `anna-clock lapsed` (today's: a note lapses just after midnight, so this morning is its one showing) → one
+     Watch line each; they no longer count as due. One that still matters gets added again.
    - **The clock:** `anna-clock due`. Due today → Watch; overdue `note` items → Needs action if they need the user, else
      Watch (they're Anna's own follow-ups: say which ones this session should do). Ping/run items fire by themselves; one
      still open and past due means the tick failed → ⛔.

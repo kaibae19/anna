@@ -21,7 +21,7 @@ during: <what must not happen meanwhile> | n/a
 attempt: <n-th fix attempt on this problem: an action that ran and didn't work; your verdicts, a hook block and a
          re-gate with the person's answer are not attempts>
 in_flight: <other state changes still open, by host> | none
-now: <local ISO time, for the audit line>
+now: <stamped by the gate hook with the real time; the slow side leaves it out. If no stamped `now:` arrived (the hook errored or isn't installed), write the audit time as `unknown`: never guess it>
 ```
 
 ## Decide, in this order

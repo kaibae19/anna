@@ -38,8 +38,9 @@ refused **per command**, not Bash as a whole: split them and carry on. Use `grep
    lessons or the backlog** unattended. List proposed updates under
    **Proposed for the next session** (file, change, evidence line), so a reviewed session can apply them.
    **Read `self/proposals.md` first** (the standing list, `anna-proposals`): don't propose again what's already there,
-   whatever its status. New evidence for an open one → one line `- **still open:** <p-id> — <the new evidence>` (the
-   tool notes it on that item). A `declined` one stays declined unless the person's own words reopen it.
+   whatever its status. New evidence for an open one, **or the same idea in other words**, → one line
+   `- **still open:** <p-id> — <the new evidence>` (the tool counts it on that item, and the most-repeated one is raised
+   first). Not a new item: a reworded repeat as a new item splits its count. A `declined` one stays declined unless the person's own words reopen it.
 3b. **Memory consolidation:** for each memory whose topic shows up in what you folded, compare the memory file and its
    MEMORY.md line with what the drafts and the journal say. Flag claims that are contradicted, transient ("currently",
    "for now", "pending") but resolved, or duplicated. Propose fixes under **Proposed → memory**.

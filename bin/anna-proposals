@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""anna-proposals: the changes Anna's nightly runs propose, kept with a status until someone decides.
+"""anna-proposals: the changes Anna's nightly runs propose, kept with a status until someone decides, or dropped after two raises with no answer.
 
   anna-proposals ingest HANDOFF...            copy each "## Proposed …" item of a handoff in (once; duplicates skipped)
   anna-proposals list [--all|--status S,S]    plain list (default: everything not yet decided or done)
   anna-proposals next                         the one to raise today, as "<id>\t<summary>" (nothing: none due)
+  anna-proposals dropped [--days N]           proposals dropped for no answer today (or in the last N days)
   anna-proposals set ID STATUS [--said TEXT] [--note TEXT] [--commit SHA]
   anna-proposals raised-in [FILE|-]           a reply that raised today's proposal marks it raised (Stop hook)
   anna-proposals show ID                      one proposal in full
 
-Status: open → raised → accepted → applied, or declined / later / dropped. `later` comes back after 7 days; a proposal
-raised twice without an answer stays in the list but isn't raised again. Nothing here changes the record by itself: a
+Status: open → raised → accepted → applied, or declined / later / dropped. `later` comes back after 7 days. A proposal
+raised twice without an answer is marked `dropped` with "(no answer …)" at the nightly ingest, RERAISE_DAYS after the second raise:
+a list that fills every night and only empties when someone answers grows without limit. It stays in the file; reopen
+it with `set ID open`. $ANNA_PROPOSALS_EXPIRE_FROM (a date) limits that to second raises on or after it, so an existing
+pile can be cleared by hand first instead of dropping all at once.
+Repeats count: a nightly run that proposes something already open writes `still open: <p-id>` instead of a new item;
+ingest notes "seen again" on that id, `next` raises the due proposal seen most often first, and `list` shows "seen N×". Nothing here changes the record by itself: a
 reviewed session applies accepted ones (skill /anna-proposals). The file: <record>/self/proposals.md
 ($ANNA_PROPOSALS overrides it). Docs: docs/reference/commands.md#anna-proposals.
 """
 import hashlib, os, re, sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -24,9 +30,17 @@ FILE = Path(os.environ.get("ANNA_PROPOSALS", RECORD / "self/proposals.md"))
 STATUSES = ["open", "raised", "accepted", "applied", "declined", "later", "dropped"]
 LIVE = ["open", "raised", "accepted", "later"]
 LATER_DAYS, RERAISE_DAYS, MAX_RAISES = 7, 3, 2
+def _expire_from():
+    v = os.environ.get("ANNA_PROPOSALS_EXPIRE_FROM") or "1970-01-01"   # no cutoff by default
+    try:
+        return date.fromisoformat(v)
+    except ValueError:                             # a typo must not break every command, the prompt hook's `next` included
+        print(f"anna-proposals: bad ANNA_PROPOSALS_EXPIRE_FROM {v!r}, ignoring it", file=sys.stderr)
+        return date(1970, 1, 1)
+EXPIRE_FROM = _expire_from()
 HEAD = """# Proposals
 
-What the nightly runs (the evening fold, the dream) proposed to change in the record, kept until it's decided.
+What the nightly runs (the evening fold, the dream) proposed to change in the record, kept until it's decided or dropped for no answer.
 Nothing here is applied by itself: one is raised at a time in conversation, and a reviewed session applies the
 accepted ones. Status: open → raised → accepted → applied, or declined / later / dropped. Tool: `anna-proposals`.
 """
@@ -161,15 +175,30 @@ def cmd_ingest(paths):
             note(p, "open")
             ps.append(p)
             added += 1
-    if added or touched:
+    gone = expire(ps, today())                       # expire here: the nightly run commits this file
+    if added or touched or gone:
         save(ps)
-    print(f"proposals: {added} new, {sum(p['status'] in LIVE for p in ps)} live")
+    for pid in gone:
+        p = next(x for x in ps if x["id"] == pid)
+        stream(f"proposal {pid} dropped (no answer after {MAX_RAISES} raises): {p['meta'].get('summary', '')[:120]}")
+    print(f"proposals: {added} new, {sum(p['status'] in LIVE for p in ps)} live" + (f", {len(gone)} dropped (no answer)" if gone else ""))
+
+
+def raises_of(p):
+    """dates it was really raised: a nightly "seen again" note on a raised proposal is written under its status, not a raise
+    (counting them would drop a proposal asked once and keep a repeated one alive forever)."""
+    return [d for d, s, rest in history(p) if s == "raised" and not rest.startswith("seen again")]
+
+
+def last_change(p, t):
+    """date of the last status change, ignoring "seen again" notes (the `later` timer and the re-raise wait)."""
+    hs = [d for d, _, rest in history(p) if not rest.startswith("seen again")]
+    return hs[-1] if hs else t
 
 
 def due(p, t):
-    hs = history(p)
-    raises = [d for d, s, _ in hs if s == "raised"]
-    last = hs[-1][0] if hs else t
+    raises = raises_of(p)
+    last = last_change(p, t)
     if p["status"] == "open":
         return True
     if p["status"] == "later":
@@ -179,14 +208,30 @@ def due(p, t):
     return False
 
 
+def expire(ps, t):
+    """raised MAX_RAISES times, no answer, RERAISE_DAYS since the last raise → dropped (no answer). Returns the ids."""
+    out = []
+    for p in ps:
+        if p["status"] != "raised":
+            continue
+        raises = raises_of(p)
+        if len(raises) >= MAX_RAISES and raises[-1] >= EXPIRE_FROM and (t - raises[-1]).days >= RERAISE_DAYS:
+            note(p, "dropped", f"(no answer after {len(raises)} raises, last {raises[-1]:%F}, reopen: set {p['id']} open)")
+            out.append(p["id"])
+    return out
+
+
+def seen(p):
+    """how often a nightly run named this one again (`still open: <p-id>`)."""
+    return sum(1 for _, s, rest in history(p) if rest.startswith("seen again"))
+
+
 def pick(ps):
     t = today()
-    if any(d == t and s == "raised" for p in ps for d, s, _ in history(p)):
+    if any(d == t for p in ps for d in raises_of(p)):
         return None                               # one a day
-    for p in ps:
-        if due(p, t):
-            return p
-    return None
+    dues = [p for p in ps if due(p, t)]
+    return max(dues, key=seen) if dues else None  # most-repeated first; max keeps file order on ties
 
 
 def cmd_list(args):
@@ -203,7 +248,9 @@ def cmd_list(args):
         return
     for p in rows:
         hs = history(p)
-        print(f"{p['id']} · {p['status']:<8} · {p['meta'].get('from', '?').split(' · ')[0]} · {p['meta'].get('summary', '')}")
+        n = seen(p)
+        print(f"{p['id']} · {p['status']:<8} · {p['meta'].get('from', '?').split(' · ')[0]} · {p['meta'].get('summary', '')}"
+              + (f" · seen {n}×" if n else ""))
         if hs and hs[-1][2]:
             print(f"           last: {hs[-1][0]} {hs[-1][1]} {hs[-1][2]}")
 
@@ -230,8 +277,29 @@ def cmd_set(args):
     print(f"{p['id']} → {p['status']}")
 
 
+def stream(text):
+    try:
+        import subprocess
+        subprocess.run(["anna-stream", "add", "--from", "proposals", text], timeout=10, capture_output=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def cmd_dropped(args):
+    """proposals dropped for no answer today (or in the last N days): the morning check lists them once."""
+    n = int(args[args.index("--days") + 1]) if "--days" in args else 0
+    since = today() - timedelta(days=n)
+    rows = [p for p in load() if p["status"] == "dropped"
+            and any(d >= since and s == "dropped" and "no answer" in rest for d, s, rest in history(p))]
+    if not rows:
+        print("(nothing dropped)")
+    for p in rows:
+        print(f"{p['id']} · {p['meta'].get('summary', '')}")
+
+
 def cmd_next():
-    p = pick(load())
+    ps = load()
+    p = pick(ps)
     if p:
         print(f"{p['id']}\t{p['meta'].get('summary', '')}")
 
@@ -264,6 +332,8 @@ def main(a):
         cmd_list(rest)
     elif c == "next":
         cmd_next()
+    elif c == "dropped":
+        cmd_dropped(rest)
     elif c == "set":
         cmd_set(rest)
     elif c == "raised-in":

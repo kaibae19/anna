@@ -52,7 +52,7 @@ mid-task steps (command → output → next command) skip them.
   (resumed, compacted). `check-first` → run the check it names; `ship-with-labels` → use its `say_as`. The Stop hook logs
   every reply where it was due and not run (`epistemic due, not run`); session start counts them.
 - **`anna-action-gate`**: before every state change. Pass the action block (action, target, origin, @USER@'s verbatim
-  ask, current state line, hold, attempt, in_flight, `now:` from `date`, never a guess). A typed ask naming the exact
+  ask, current state line, hold, attempt, in_flight, leave `now:` out: the hook stamps the real time). A typed ask naming the exact
   action is the confirmation. **Enforced by `anna-gate-hook`**: a state-changing command without a recent `go` from a real
   gate call for that host is blocked, and the hook writes the audit line to the stream itself.
 - **`anna-goals` / `anna-curiosity`**: at session open after a gap and at wrap-up (and in the morning run). Feed them tool

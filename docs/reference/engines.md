@@ -201,13 +201,15 @@ current_state: <one line read live, with the command that read it> | none
 during: <what must not happen meanwhile> | n/a
 attempt: <n-th fix attempt on this problem>
 in_flight: <other state changes still open, by host> | none
-now: <local ISO time, for the audit line>
+now: <stamped by the gate hook with the real time; the slow side leaves it out. If no stamped `now:` arrived (the hook errored or isn't installed), write the audit time as `unknown`: never guess it>
 ```
 
-**The clock is stamped, not trusted.** The commonest bad input to the gate was a guessed `now:` (the brain wrote it
-from memory instead of running `date`). So `anna-gate-hook` rewrites the `now:` line of every call to `anna-action-gate`
-with the real time in `anna.timezone`. A value more than two minutes off, or a missing one, stays beside it as
-`(stamped by the gate hook; the brain wrote "…")` and goes to the stream as `gate now: …`, so the habit stays visible.
+**The clock is stamped, not asked for.** The commonest bad input to the gate was a guessed `now:` (the slow side wrote it
+from memory instead of running `date`). So `anna-gate-hook` writes the real time in `anna.timezone` on the `now:` line of
+every call to `anna-action-gate`, and the slow side leaves the field out: it isn't the slow side's to fill. A missing line,
+or one without a timestamp, is stamped quietly, for headless runs too. The bot has no engines, so the hook leaves its calls alone. A timestamp more than two minutes off still stays beside it as
+`(stamped by the gate hook; the slow side wrote "…")` and goes to the stream as `gate now: …`. The audit line's shape doesn't
+change.
 
 The working session's `~/CLAUDE.md` and the hook's block message call the `during` field "hold"; the engine file names it
 `during:` in the input and `hold:` in the output.

@@ -31,7 +31,7 @@ before and sorts every entry into one place:
 |---|---|---|
 | **Lately** (`self/lately.md`) | What should color how she sees things for a few days: you're tired this week, a project you're excited about, a correction that keeps coming back. Lines fade after three days unless something brings them up again. | the dream |
 | **Wonders** (`planning/wonders.md`) | A gap the record can't explain: why you chose something, where a project is going. At most two a night. | the dream |
-| **Proposed** (`self/proposals.md`) | A lasting fact or a lesson, only when seen three times over two days, or once with your explicit words behind it. Kept with a status until it's decided; the slow side raises one a day in conversation, and `/anna-proposals` applies the ones you accept. | the dream proposes; you decide; a working session applies |
+| **Proposed** (`self/proposals.md`) | A lasting fact or a lesson, only when seen three times over two days, or once with your explicit words behind it. Kept with a status until it's decided, or dropped after two raises with no answer; the slow side raises one a day in conversation, and `/anna-proposals` applies the ones you accept. | the dream proposes; you decide; a working session applies |
 | **Let go** | Everything else. It stays searchable in the log, and that's most entries. | nobody |
 
 It ends the day's file with a short `## Night` reflection: what connected, what repeats, what changed.

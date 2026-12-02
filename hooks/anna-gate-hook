@@ -19,8 +19,9 @@ calls the gate again with that yes as `asked`, and gets `go`.
 Fails open: any error in this script allows the call and logs a ⚠ line to the stream, so a hook bug can't lock the brain out.
 Override: the file <paths.state>/gate-off (the person's switch, not Anna's; every pass while it exists is logged).
 The clock: on an Agent call to anna-action-gate, the hook writes the real time (anna.timezone) on the `now:` line
-(updatedInput), so the gate never reasons from a guessed clock. A caller value more than NOW_SLACK off, or none, stays
-beside it as "(brain wrote …)" and goes to the stream (docs/reference/engines.md § The action gate).
+(updatedInput), so the gate never reasons from a guessed clock. The slow side leaves `now:` out: a missing line, or one
+without a timestamp, is stamped quietly. Only a timestamp more than NOW_SLACK off is kept beside it as "(the slow side wrote …)"
+and goes to the stream (docs/reference/engines.md § The action gate).
 """
 from __future__ import annotations
 
@@ -278,9 +279,8 @@ def stamp_now(prompt: str, real: datetime | None = None) -> tuple[str, str]:
     real = (real or datetime.now(timezone.utc)).astimezone(TZ)
     stamp = real.strftime("%Y-%m-%d %H:%M:%S %Z")
     m = re.search(r"(?im)^[ \t]*now:[ \t]*(.*)$", prompt)
-    if not m:
-        return prompt.rstrip("\n") + f"\nnow: {stamp} (stamped by the gate hook; the brain gave none)\n", \
-            f"gate now: none given, stamped {stamp}"
+    if not m:                                   # the slow side leaves now: out; stamp quietly
+        return prompt.rstrip("\n") + f"\nnow: {stamp}\n", ""
     given = m.group(1).strip()
     t = re.search(r"(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2}(?::\d{2})?)\s*([+-]\d{2}:?\d{2}|Z)?", given)
     off = None
@@ -294,20 +294,21 @@ def stamp_now(prompt: str, real: datetime | None = None) -> tuple[str, str]:
             off = abs(real - g)
         except ValueError:
             off = None
-    if off is not None and off <= NOW_SLACK:
+    if t is None or (off is not None and off <= NOW_SLACK):   # no timestamp given, or a right one: quiet
         line, note = f"now: {stamp}", ""
     else:
-        line = f"now: {stamp} (stamped by the gate hook; the brain wrote \"{given[:60]}\")"
-        note = f"gate now: brain wrote \"{given[:60]}\", real {stamp}" + (f" ({int(off.total_seconds() // 60)} min off)" if off else "")
+        line = f"now: {stamp} (stamped by the gate hook; the slow side wrote \"{given[:60]}\")"
+        note = f"gate now: the slow side wrote \"{given[:60]}\", real {stamp}" + (f" ({int(off.total_seconds() // 60)} min off)" if off else "")
     lead = m.group(0)[:len(m.group(0)) - len(m.group(0).lstrip())]
     return prompt[:m.start()] + lead + line + prompt[m.end():], note
 
 
 def main() -> int:
-    if os.environ.get("ANNA_ROLE") == "bot" or os.environ.get("ANNA_HEADLESS"):
+    if os.environ.get("ANNA_ROLE") == "bot":            # the bot has no engines: never stamp (or allow) a gate call for it
         return 0
     data = json.load(sys.stdin)
     tool, inp = data.get("tool_name", ""), data.get("tool_input") or {}
+    # The clock is stamped for headless runs too (they don't write now: either); the bot returned above.
     if tool == "Agent":                                 # the gate gets the real clock, never a guess
         if inp.get("subagent_type") == "anna-action-gate" and isinstance(inp.get("prompt"), str):
             new, note = stamp_now(inp["prompt"])
@@ -315,6 +316,8 @@ def main() -> int:
                 stream(note)
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
                                                      "updatedInput": {**inp, "prompt": new}}}))
+        return 0
+    if os.environ.get("ANNA_HEADLESS"):
         return 0
     change, host = is_change(tool, inp)
     if not change:
@@ -329,7 +332,7 @@ def main() -> int:
         return 0
     decide(f"anna-gate: this looks like a state change on {host} (\"{what}\") and there's no `go` from anna-action-gate "
            f"for {host} in the last {int(WINDOW.total_seconds() // 60)} min. Call the anna-action-gate subagent with the "
-           "action block (action, target, origin, the verbatim ask, current state line, hold, attempt, in_flight, now), "
+           "action block (action, target, origin, the verbatim ask, current state line, hold, attempt, in_flight; leave now: out, the hook stamps it), "
            f"wait for its verdict, then retry. confirm-first → ask {USER}, then re-gate with their yes as `asked`.", False)
     return 0
 

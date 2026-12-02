@@ -7,9 +7,14 @@
 #   anna-clock list [--all]                   open items (--all: every line, closed included)
 #   anna-clock due [--days N]                 open items due by today+N (overdue included)
 #   anna-clock done ID [note] | cancel ID [note]
-#   anna-clock tick                           fire due ping/run items (anna-clock.timer, every 5 min; catches up after downtime)
+#   anna-clock tick                           fire due ping/run items (anna-clock.timer, every 5 min; catches up after downtime),
+#                                             and lapse note items more than LAPSE_DAYS (14) overdue
+#   anna-clock lapsed [--days N]              items lapsed today (or in the last N days); the morning check lists them once
 # Line: "- [ ] 2026-10-21 09:00 ping #a3f2 text (added 2026-10-18 by session)"; date-only items have "--:--".
-# States: [ ] open · [x] done/fired · [-] cancelled. Each change commits just that month file (push best-effort).
+# States: [ ] open · [x] done/fired · [-] cancelled · [~] lapsed: a note nobody closed stops counting as due once it's
+# more than $ANNA_CLOCK_LAPSE_DAYS (14) days overdue; it stays in the file, and keeping it means adding it again.
+# $ANNA_CLOCK_LAPSE_FROM (a date) limits lapsing to items due on or after it, so an existing pile can be cleared by hand.
+# Each change commits just that month file (push best-effort).
 # Config: anna.timezone, anna.user, paths.record, paths.state, paths.bin. $ANNA_CLOCK_BY names who added an item.
 set -euo pipefail
 cfg() { "$(dirname "$(readlink -f "$0")")/anna-config" "$1"; }
@@ -18,7 +23,8 @@ BIN=$(cfg paths.bin); export PATH="$BIN:$HOME/.local/bin:$PATH"
 R=$(cfg paths.record); C=$R/clock; ST=$(cfg paths.state); WHO=$(cfg anna.user)
 mkdir -p "$C" "$ST"; exec 9>"$ST/clock.lock"; flock -w 30 9   # tick vs add vs the bot
 now_d=$(date +%F); now_t=$(date +%H:%M)
-re='^- \[( |x|-)\] ([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}|--:--) (note|ping|run) #([0-9a-f]{4}) (.*)$'
+LAPSE_DAYS=${ANNA_CLOCK_LAPSE_DAYS:-14}; LAPSE_FROM=${ANNA_CLOCK_LAPSE_FROM:-1970-01-01}
+re='^- \[( |x|-|~)\] ([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}|--:--) (note|ping|run) #([0-9a-f]{4}) (.*)$'
 stream() { command -v anna-stream >/dev/null && anna-stream add --from "$1" "$2" 2>/dev/null || true; }
 
 commit() {  # commit one clock file if the record is a git repo; push best-effort
@@ -67,9 +73,24 @@ list)
 due)
   n=0; [ "${2:-}" = --days ] && n=${3:?days}; lim=$(date -d "+$n days" +%F)
   o=$(open_lines | awk -v l="$lim" '$4 <= l' | show); echo "${o:-(nothing due)}" ;;
+lapsed)
+  n=0; [ "${2:-}" = --days ] && n=${3:?days}; since=$(date -d "-$n days" +%F)   # default today only: listed once
+  o=$(cat "$C"/[0-9]*.md 2>/dev/null | grep -E '^- \[~\] ' | while IFS= read -r l; do
+        [[ $l =~ \ lapsed\ ([0-9]{4}-[0-9]{2}-[0-9]{2}) ]] && [[ ! ${BASH_REMATCH[1]} < $since ]] && echo "$l"; done || true)
+  echo "${o:-(nothing lapsed)}" ;;
 done)   close "${2:?id}" x "done $now_d${3:+: ${*:3}}" ;;
 cancel) close "${2:?id}" - "cancelled $now_d${3:+: ${*:3}}" ;;
 tick)
+  lim=$(date -d "-$LAPSE_DAYS days" +%F)
+  open_lines | while IFS= read -r l; do                # lapse first: notes only (pings and runs fire by themselves)
+    [[ $l =~ $re ]] || continue
+    d=${BASH_REMATCH[2]} act=${BASH_REMATCH[4]} id=${BASH_REMATCH[5]} text=${BASH_REMATCH[6]}
+    [ "$act" = note ] && [[ ! $d < $LAPSE_FROM ]] && [[ $d < $lim ]] || continue
+    f=$C/${d:0:7}.md; over=$(( ($(date -d "$now_d" +%s) - $(date -d "$d" +%s)) / 86400 ))
+    mark "$f" "$id" "~" "lapsed $now_d (overdue $over d, nobody closed it; reopen by adding it again)"
+    commit "$f" "#$id lapsed"; echo "#$id lapsed"
+    stream clock "#$id lapsed (overdue $over d): ${text% (added *}"
+  done
   open_lines | while IFS= read -r l; do
     [[ $l =~ $re ]] || continue
     d=${BASH_REMATCH[2]} t=${BASH_REMATCH[3]} act=${BASH_REMATCH[4]} id=${BASH_REMATCH[5]} text=${BASH_REMATCH[6]}

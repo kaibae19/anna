@@ -53,4 +53,17 @@ $K done "$b" >/dev/null
 ok "done #id closes the item with that id" 'grep -q "^- \[x\] .* $b renew the cert" "$T"/record/clock/*.md'
 ok "and not an item that only mentions it" 'grep -q "^- \[ \] .* $a after $b is done" "$T"/record/clock/*.md'
 ok "done on an id only mentioned in text fails" '! $K done "${b}" 2>/dev/null'
+
+# lapse: a note more than 14 days overdue that nobody closed becomes [~] at the next tick; pings, runs and recent notes don't
+put() { echo "- [ ] $1 --:-- note #$2 $3 (added x by session)" >> "$T/record/clock/${1:0:7}.md"; }
+old=$(date -u -d '-30 days' +%F); recent=$(date -u -d '-3 days' +%F); older=$(date -u -d '-60 days' +%F)
+put "$older" c001 "an old note before the cutoff"; put "$old" c002 "an old note"; put "$recent" c003 "a recent note"
+ANNA_CLOCK_LAPSE_FROM=$(date -u -d '-45 days' +%F) $K tick >/dev/null 2>&1
+ok "lapse: a note > 14 days overdue is marked [~]" 'cat "$T"/record/clock/*.md | grep -q "^- \[~\] .*#c002 .*lapsed $(date -u +%F) (overdue 30 d"'
+ok "lapse: one due before ANNA_CLOCK_LAPSE_FROM stays open (an existing pile)" 'cat "$T"/record/clock/*.md | grep -q "^- \[ \] .*#c001 "'
+ok "lapse: a recent note stays open" 'cat "$T"/record/clock/*.md | grep -q "^- \[ \] .*#c003 "'
+ok "lapsed: lists it" '$K lapsed | grep -q "#c002"'
+ok "due: a lapsed note no longer counts as due" '! $K due | grep -q "#c002"'
+$K tick >/dev/null 2>&1
+ok "lapse: with no cutoff set, the older one lapses too" 'cat "$T"/record/clock/*.md | grep -q "^- \[~\] .*#c001 "'
 exit $fail

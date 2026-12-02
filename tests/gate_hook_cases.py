@@ -130,13 +130,19 @@ def gate_call(prompt, env=None):
 os.remove(home + "/.local/state/anna/gate-off")
 real = datetime.now(timezone.utc)
 for name, prompt, want in [
-    ("clock: a guessed time is replaced, the guess kept", "action: x\nnow: 2020-01-01 09:00", "brain wrote \"2020-01-01 09:00\""),
-    ("clock: a missing now: is added", "action: x", "the brain gave none"),
+    ("clock: a guessed time is replaced, the guess kept", "action: x\nnow: 2020-01-01 09:00", "slow side wrote \"2020-01-01 09:00\""),
+    ("clock: a missing now: is stamped quietly (the slow side leaves it out)", "action: x", None),
+    ("clock: a now: without a timestamp is stamped quietly", "action: x\nnow: (stamped by the hook)", None),
     ("clock: a right time is just restamped", "action: x\nnow: " + real.isoformat(timespec="seconds"), None)]:
     out = gate_call(prompt)
     line = [l for l in (out or "").splitlines() if l.startswith("now:")]
-    ok = len(line) == 1 and (want in line[0] if want else "brain" not in line[0]) and "action: x" in (out or "")
+    ok = len(line) == 1 and (want in line[0] if want else "wrote" not in line[0]) and "action: x" in (out or "")
     print(f"{'ok  ' if ok else 'FAIL'} {name}: {line[0] if line else out}"); fails += not ok
+for name, env, want in [("clock: a headless run's gate call is stamped too", {"ANNA_HEADLESS": "1"}, True),
+                        ("clock: the bot's gate call gets nothing (the bot has no engines)", {"ANNA_ROLE": "bot"}, False)]:
+    out = gate_call("action: x", env)
+    ok = ("now: " in (out or "")) if want else out is None
+    print(f"{'ok  ' if ok else 'FAIL'} {name}"); fails += not ok
 d = {"tool_name": "Agent", "tool_input": {"subagent_type": "Explore", "prompt": "now: 2020-01-01 09:00"}}
 e = dict(os.environ, HOME=home, ANNA_CONFIG=CONF); e.pop("ANNA_ROLE", None); e.pop("ANNA_HEADLESS", None)
 p = subprocess.run([H], input=json.dumps(d), capture_output=True, text=True, env=e)

@@ -210,7 +210,7 @@ per item:
 - [ ] 2026-10-21 09:00 ping #a3f2 text (added 2026-10-18 by session)
 ```
 
-Time `--:--` means date only. States: `[ ]` open, `[x]` done or fired, `[-]` cancelled. Kinds: `note` (shows in the
+Time `--:--` means date only. States: `[ ]` open, `[x]` done or fired, `[-]` cancelled, `[~]` lapsed (a note more than 14 days overdue that nobody closed; it stays in the file). Kinds: `note` (shows in the
 morning check until done), `ping` (a message to you at that time), `run` (a headless run does the text as a task). Every
 change commits just its month file. A task with no date stays in the backlog. Full command list:
 [Commands](commands.md).
