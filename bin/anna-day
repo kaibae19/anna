@@ -38,14 +38,33 @@ type_cmd() { keys "$1" $'\025'; sleep 0.5; keys "$1" "$2"; sleep 1; keys "$1" $'
 quiet() { local t; t=$(tac "$1" | jq -Rr 'fromjson? | select(type=="object" and .timestamp != null) | .timestamp' 2>/dev/null | head -1)
   t=$(date -d "$t" +%s 2>/dev/null) || t=$(stat -c %Y "$1"); echo $(( $(date +%s) - t )); }
 
+# /exit, then wait for the pid. With background work still running (a background shell, a waiting agent), /exit opens a
+# dialog ("Background work is running … 1. Exit and stop tasks / 2. Move to background and exit / 3. Stay") and waits for
+# a key; unanswered, the close failed and the next Enter (the 04:15 retry's) exited without the stop marker, so anna-brain
+# resumed yesterday's session. Take the default, option 1, and name the stopped tasks in the stream. Not option 2: it
+# relaunches the whole session as a background claude.
+exit_session() {  # $1 window, $2 pid, $3 timeout s
+  local s t i
+  touch "$STOP"; type_cmd "$1" "/exit"             # a stale STOP would end the resume loop at the next crash
+  for i in $(seq 1 10); do
+    sleep 2; kill -0 "$2" 2>/dev/null || return 0
+    s=$(shot "$1")
+    if grep -q 'Background work is running' <<<"$s"; then
+      t=$(sed -n '/will stop when you exit/,/Exit and stop tasks/p' <<<"$s" | sed '1d;$d' | LC_ALL=C sed 's/[^[:print:]]\+/·/g;s/^ *//;/^$/d' | paste -sd ';' -)
+      log "close: /exit stopped background work: ${t:-(list not read)}"
+      keys "$1" $'\r'; break
+    fi
+  done
+  wait_pid "$2" "$3"
+}
+
 close() {
   local b pid win sid cwd tr age c0 n
   b=$(brain_pid) || { log "close: no brain session open in screen $SCR"; return 0; }
   read -r pid win sid cwd <<<"$b"
   tr=$HOME/.claude/projects/$(sed 's/[^A-Za-z0-9]/-/g' <<<"$cwd")/$sid.jsonl   # Claude Code's folder name: every non-alphanumeric → -
   if [ ! -f "$tr" ]; then                            # never used (no transcript yet): nothing to wrap up
-    touch "$STOP"; type_cmd "$win" "/exit"
-    wait_pid "$pid" 60 || { rm -f "$STOP"; fail "close: unused session ${sid:0:8} didn't exit"; return 1; }
+    exit_session "$win" "$pid" 60 || { rm -f "$STOP"; fail "close: unused session ${sid:0:8} didn't exit"; return 1; }
     log "close: session ${sid:0:8} was never used; closed"; return 0
   fi
   age=$(( $(quiet "$tr") / 60 ))
@@ -57,8 +76,7 @@ close() {
   n=0; until [ "$(sl)" -ge $((c0 + 2)) ] && [ "$(quiet "$tr")" -ge 90 ]; do   # prompt + reply logged, then quiet
     sleep 15; n=$((n+15)); [ $n -ge 2400 ] && { fail "close: wrap-up of ${sid:0:8} didn't finish in 40 min; left open"; return 1; }
   done
-  touch "$STOP"; type_cmd "$win" "/exit"           # a stale STOP would end the resume loop at the next crash
-  wait_pid "$pid" 120 || { rm -f "$STOP"; fail "close: session ${sid:0:8} wrapped but didn't exit"; return 1; }
+  exit_session "$win" "$pid" 120 || { rm -f "$STOP"; fail "close: session ${sid:0:8} wrapped but didn't exit"; return 1; }
   log "close: session ${sid:0:8} wrapped up and closed"
 }
 wait_pid() { local i; for ((i = 0; i < $2; i++)); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done; return 1; }

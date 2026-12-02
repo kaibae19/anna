@@ -317,7 +317,9 @@ anna-day open
 
 **`close`** finds the interactive claude running in screen `day.screen`. If it was idle for at least `day.idle_min`
 minutes, it pauses the relay (`<paths.state>/relay/paused`), types `day.wrap` (default `/anna-wrapup overnight`) into it,
-waits for the turn to end (the reply line in the stream, then 90 s quiet; at most 40 min), then types `/exit`. A busy
+waits for the turn to end (the reply line in the stream, then 90 s quiet; at most 40 min), then types `/exit`. If a background task is
+still running, Claude Code asks first ("Background work is running"); `close` takes the default, **Exit and stop tasks**,
+and names the stopped tasks in the stream (`close: /exit stopped background work: …`). A busy
 session is left open and the stream says so. A session that was never used is closed without a wrap-up.
 
 **`open`** retries `close` first if a session is still open (and gives up for today if that one is still busy). Then it
