@@ -29,6 +29,9 @@ markdown_extensions:
   - admonition
   - pymdownx.details
   - pymdownx.superfences
+  - pymdownx.snippets:
+      base_path: [.]
+      check_paths: true
   - tables
   - toc:
       permalink: true
@@ -78,5 +81,6 @@ nav:
           - Engines: concepts/philosophy/engines.md
           - Distributed intelligence: concepts/philosophy/distributed-intelligence.md
           - Ethics: concepts/philosophy/ethics.md
+  - Changelog: changelog.md
   - Roadmap: roadmap.md
   - License: license.md

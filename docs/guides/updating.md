@@ -7,6 +7,8 @@ description: "Bring your Anna up to date with the scaffold: git pull, ./install.
 This guide shows you how to bring your Anna up to date with the scaffold: get the new version with `git pull`, install
 it with `./install.sh`, and check it with the tests. It also says exactly what an update keeps and what it replaces.
 
+To see what changed since your last pull, read the [Changelog](../changelog.md).
+
 !!! tip "New to this?"
     Your copy of the scaffold (usually `~/projects/anna`) is a **git checkout**: a folder that knows which version of the
     project it holds and where it came from. `git pull` asks the place it came from for anything newer and updates the

@@ -36,6 +36,7 @@ Rerun `./install.sh` after every `git pull`. It never overwrites your config, he
 | want to know how she works, and why | [How Anna is built](docs/concepts/architecture.md) and [Philosophy](docs/concepts/philosophy/README.md) |
 | want her to do something she can't yet | [Help her do more](docs/guides/growing-anna.md): talk to her slow side and build it together |
 | need the exact flag, setting or file | [Reference](docs/reference/config.md) |
+| want to know what changed since your last `git pull` | [Changelog](CHANGELOG.md) |
 
 ## In one breath
 
