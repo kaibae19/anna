@@ -17,7 +17,10 @@ tool calls, fixed labels).
 - **Local-model shadow.** A shadow Anna on a local GPU (Ollama speaks the Messages API) fed the day's stream overnight, with
   no actions and no replies, scored per engine against the frontier run: right tool, right facts, honest "don't know",
   voice, latency. The outcome: which parts a one-GPU home can run locally. Where models disagree is where Anna was unsure,
-  which becomes a morning salience list.
+  which becomes a morning salience list. First step done in the home this came from (November 2026), as replays of captured
+  engine runs on gemma4:31b, with the frontier run as the reference: interpretation 7 critical misses in 34 cases, 1 after
+  tuning its prompt on those same cases; action gate 21 false `go`s in 417, where the bar is zero. The replayed gate saw
+  text only, without the tools the real one has.
 - **Night wakes.** Pushed senses already reach the working session by day (`check` and `ask` go over the relay,
   [Senses](concepts/senses.md)). Still missing: an urgent one waking it at night, while the relay is paused for the
   rollover, to gather context. The system's own alert always reaches the person first.

@@ -79,6 +79,8 @@ ok "epistemic: relay check off by default → passes" '[ -z "$(echo "$rel" | $H)
 printf '[anna]\nuser = "Sam"\ntimezone = "UTC"\n[paths]\nstate = "%s/state"\nrecord = "%s/rec"\n[engines]\nepistemic_relay = true\n' "$T" "$T" > "$ANNA_CONFIG"
 ok "epistemic: relay check on → blocks a check-first" 'echo "$rel" | $H | grep -q "permissionDecision\": \"deny"'
 ok "epistemic: never blocks the same item twice" '[ -z "$(echo "$rel" | $H)" ]'
+python3 -c 'import json,sys; print(json.dumps({"type":"user","uuid":"u1","message":{"content":"go"}},separators=(",",":"))); print(json.dumps({"type":"user","message":{"content":[{"type":"tool_result","content":"FIRST-LINE "+"x"*5000+" LAST-LINE"}]}},separators=(",",":")))' > "$T/long.jsonl"
+ok "epistemic: long tool output keeps its first and last lines" 'python3 -B -c "import importlib.machinery as m,sys; sys.path.insert(0,\"bin\"); h=m.SourceFileLoader(\"h\",\"$H\").load_module(); e=h.this_turn(\"$T/long.jsonl\")[1]; sys.exit(not(\"FIRST-LINE\" in e and \"LAST-LINE\" in e and len(e)<1400))" 2>/dev/null'
 ok "epistemic: the bot passes through" '[ -z "$(echo "$rel" | ANNA_ROLE=bot $H)" ]'
 printf '[anna]\nuser = "Sam"\ntimezone = "UTC"\n[paths]\nstate = "%s/state"\nrecord = "%s/rec"\n[engines]\nepistemic_relay = true\nepistemic_stop = "block"\n' "$T" "$T" > "$ANNA_CONFIG"
 stp=$(jq -nc '{hook_event_name:"Stop",last_assistant_message:"The backup is not running because the disk is full."}' | $H)

@@ -101,7 +101,8 @@ def this_turn(transcript: str) -> tuple[bool, str, str]:
                 cc = c.get("content")
                 txt = cc if isinstance(cc, str) else "\n".join(x.get("text", "") for x in cc or [] if isinstance(x, dict))
                 if txt.strip():
-                    ev.append(txt.strip()[:1200])
+                    t = txt.strip()   # keep head + tail: a long log's newest lines are at the end
+                    ev.append(t if len(t) <= 1200 else f"{t[:400]}\n…[{len(t) - 1200} chars cut]…\n{t[-800:]}")
     turn = str(entries[start].get("uuid") or entries[start].get("timestamp") or "") if entries else ""
     return called, "\n---\n".join(ev)[-6000:], turn
 

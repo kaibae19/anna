@@ -4,6 +4,14 @@ What changed in the scaffold, newest first, in plain words. Anna has no version 
 the date the change landed on `main`. After a `git pull`, rerun `./install.sh`
 (the docs' guide "Update after git pull" has the details).
 
+## 2026-12-16
+
+- **A tighter rule for unattended runs.** The headless settings allowed `TZ=* date*`; the `*` also matches spaces, so the
+  rule was wider than "show the date". It now names your own timezone exactly. Rerun `./install.sh` to get it.
+- **The fact check sees the end of long output.** It kept only the first 1,200 characters of each tool result, so the
+  newest lines of a log were cut off. It now keeps the start and the end.
+- **First local-model results** on the site and in the roadmap: close at sorting context, not good enough for the action gate.
+
 ## 2026-12-02
 
 - **A changelog.** This file, also on the docs site as the Changelog page. Every change adds its line here.
