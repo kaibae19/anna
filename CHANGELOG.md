@@ -4,6 +4,12 @@ What changed in the scaffold, newest first, in plain words. Anna has no version 
 the date the change landed on `main`. After a `git pull`, rerun `./install.sh`
 (the docs' guide "Update after git pull" has the details).
 
+## 2026-12-18
+
+- **What the glue is.** A new reference page, The harness, lists every Claude Code feature Anna depends on (hook
+  events and their answers, subagents, skills, headless runs, settings, channels, transcripts, the always-on session),
+  what each is for, and what a port to another harness like Codex or OpenCode would need, in a suggested order.
+
 ## 2026-12-16
 
 - **A tighter rule for unattended runs.** The headless settings allowed `TZ=* date*`; the `*` also matches spaces, so the

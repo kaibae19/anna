@@ -65,6 +65,7 @@ nav:
       - Engines: reference/engines.md
       - Contracts (v1): reference/contracts.md
       - Hooks: reference/hooks.md
+      - The harness (porting): reference/harness.md
       - The record's layout: reference/record-layout.md
       - Timers: reference/timers.md
   - Concepts:
